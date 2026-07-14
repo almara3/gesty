@@ -6,7 +6,9 @@ def sigmoid(x):
 
 
 class GestureModel:
-    def __init__(self, size):
+    def __init__(self, name, size=64):
+        self.name = name
+        self.training_data = []
         self.size = int(size / 2) * 2
         self.layer1 = size
         self.layer2 = int(size / 2)
@@ -15,17 +17,66 @@ class GestureModel:
         self.W2 = np.random.randn(self.layer2, 1) * 0.1
         self.b2 = np.zeros(1)
 
-    def predict(self, input):
-        z1 = input @ self.W1 + self.b1
+    def predict(self, input_gesture):
+        z1 = input_gesture @ self.W1 + self.b1
         a1 = sigmoid(z1)
         z2 = a1 @ self.W2 + self.b2
         a2 = sigmoid(z2)
 
         return a2
 
+    def append_training_data(self, input_gesture, label):
+        self.training_data.append((input_gesture, label))
+
+    def get_name(self):
+        return self.name
+
+    def get_size(self):
+        return self.size
+
+
+class GestureModelList:
+    def __init__(self, *args):
+        self._list = []
+        self.size = None
+
+        for a in args:
+            if isinstance(a, list):
+                for m in a:
+                    self.append_model(m)
+            else:
+                self.append_model(a)
+
+        if len(self._list) == 0:
+            self.append_model(
+                GestureModel('default')
+            )
+
+    def append_model(self, m):
+        if isinstance(m, GestureModel):
+            if self.size is None:
+                self.size = m.get_size()
+
+            if (
+                    m.get_size() == self.size and
+                    self.get_model(m.get_name()) is None):
+                self._list.append(m)
+
+    def get_model(self, name):
+        for m in self._list:
+            if m.get_name() == name:
+                return m
+        return None
+
+    def predict(self, input_gesture):
+        return [(m.get_name(), m.predict(input_gesture)) for m in self._list]
+
+    def as_list(self):
+        return self._list
+
 
 if __name__ == "__main__":
-    m = GestureModel(64)
+    m = GestureModel('test')
     dummy = np.random.randn(64)
     print(m.predict(dummy))
 

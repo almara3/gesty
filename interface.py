@@ -1,3 +1,4 @@
+from model import GestureModel, GestureModelList
 import tkinter as tk
 import numpy as np
 
@@ -34,7 +35,9 @@ class Gesture:
 
 
 class GestureCanvas:
-    def __init__(self):
+    def __init__(self, gesturemodellist=None):
+        self.gesturemodellist = \
+            gesturemodellist if gesturemodellist is not None else GestureModelList()
         self.gesturelist = []
         self.root = tk.Tk()
         self.canvas = tk.Canvas(self.root, width=400, height=400, bg='white')
@@ -43,6 +46,17 @@ class GestureCanvas:
         self.canvas.bind('<ButtonPress-1>', self._start_gesture)
         self.canvas.bind('<B1-Motion>', self._read_gesture)
         self.canvas.bind('<ButtonRelease-1>', self._end_gesture)
+
+        self.label_pred = tk.Label(self.root, text="Prediction: —")
+        self.label_pred.pack()
+
+        self.entry = tk.Entry(self.root, width=5)
+        self.entry.pack(side=tk.LEFT)
+        btn_correct = tk.Button(self.root, text="Correct", command=self.on_correct)
+        btn_correct.pack(side=tk.LEFT)
+
+        btn_wrong = tk.Button(self.root, text="Wrong", command=self.on_wrong)
+        btn_wrong.pack(side=tk.LEFT)
 
         self.root.mainloop()
 
@@ -57,14 +71,48 @@ class GestureCanvas:
 
     def _end_gesture(self, e):
         self.gesture.end()
+
+        self.prediction = self.gesturemodellist.predict(self.gesture.to_numpy())
+
+        self.predicted = max(
+            self.prediction,
+            key=lambda x: x[1]
+        )
+
+        self.label_pred.config(text=f'Prediction: {self.predicted[0]} ({self.predicted[1]})')
+
         self.gesturelist.append(self.gesture)
+
+    def on_correct(self):
+        if self.gesture is not None:
+            for m in self.gesturemodellist.as_list():
+                if m.get_name() == self.predicted[0]:
+                    label = 1
+                else:
+                    label = 0
+                m.append_training_data((self.gesture.to_numpy(), label))
+        self.gesture = None
+
+    def on_wrong(self):
+        if self.gesture is not None:
+            modelname = self.entry.get()
+            if self.gesturemodellist.get_model(modelname) is None:
+                self.gesturemodellist.append_model(GestureModel(modelname))
+
+            for m in self.gesturemodellist.as_list():
+                if m.get_name() == modelname:
+                    label = 1
+                else:
+                    label = 0
+                m.append_training_data((self.gesture.to_numpy(), label))
         self.gesture = None
 
     def get_gestures(self):
         return self.gesturelist
 
 
-c = GestureCanvas()
-print([g.to_numpy() for g in c.get_gestures()])
+if __name__ == "__main__":
+    c = GestureCanvas()
+    print([g.to_numpy() for g in c.get_gestures()])
 
-pass
+    pass
