@@ -18,15 +18,44 @@ class GestureModel:
         self.b2 = np.zeros(1)
 
     def predict(self, input_gesture):
-        z1 = input_gesture @ self.W1 + self.b1
+        input_vector = self._preprocess(input_gesture)
+        z1 = input_vector @ self.W1 + self.b1
         a1 = sigmoid(z1)
         z2 = a1 @ self.W2 + self.b2
         a2 = sigmoid(z2)
 
         return a2
 
+    def _preprocess(self, input_gesture):
+        input_size = int(self.size / 2)
+        deltas = np.diff(input_gesture, axis=0)
+        distances = np.linalg.norm(deltas, axis=1)
+        cumulative_distances = np.concatenate([[0], np.cumsum(distances)])
+
+        total_length = cumulative_distances[-1]
+        target_distances = np.linspace(0, total_length, input_size)
+
+        x = input_gesture[:, 0]
+        x = np.interp(target_distances, cumulative_distances, x)
+        y = input_gesture[:, 1]
+        y = np.interp(target_distances, cumulative_distances, y)
+
+        x_min, x_max = x.min(), x.max()
+        if x_min == x_max:
+            x = np.zeros(input_size)
+        else:
+            x = (x - x_min) / (x_max - x_min)
+        y_min, y_max = y.min(), y.max()
+        if y_min == y_max:
+            y = np.zeros(input_size)
+        else:
+            y = (y - y_min) / (y_max - y_min)
+
+        return np.concatenate([x, y])
+
     def append_training_data(self, input_gesture, label):
-        self.training_data.append((input_gesture, label))
+        input_vector = self._preprocess(input_gesture)
+        self.training_data.append((input_vector, label))
 
     def get_name(self):
         return self.name
@@ -77,7 +106,7 @@ class GestureModelList:
 
 if __name__ == "__main__":
     m = GestureModel('test')
-    dummy = np.random.randn(64)
+    dummy = np.random.randn(102, 2)
     print(m.predict(dummy))
 
     pass
