@@ -1,4 +1,5 @@
 import numpy as np
+import matplotlib.pyplot as plt
 
 
 def sigmoid(x):
@@ -26,23 +27,26 @@ class GestureModel:
 
         return z1, a1, z2, a2
 
-    def predict(self, input_gesture):
-        input_vector = self._preprocess(input_gesture)
+    def predict(self, input_vector):
+        input_vector = self._preprocess(input_vector)
         _, _, _, a2 = self.calculate_layers(input_vector)
         return a2
 
-    def _preprocess(self, input_gesture):
+    def _preprocess(self, input_vector):
+        if input_vector.ndim < 2 or len(input_vector) < 2:
+            return np.zeros(self.size)
+
         input_size = int(self.size / 2)
-        deltas = np.diff(input_gesture, axis=0)
+        deltas = np.diff(input_vector, axis=0)
         distances = np.linalg.norm(deltas, axis=1)
         cumulative_distances = np.concatenate([[0], np.cumsum(distances)])
 
         total_length = cumulative_distances[-1]
         target_distances = np.linspace(0, total_length, input_size)
 
-        x = input_gesture[:, 0]
+        x = input_vector[:, 0]
         x = np.interp(target_distances, cumulative_distances, x)
-        y = input_gesture[:, 1]
+        y = input_vector[:, 1]
         y = np.interp(target_distances, cumulative_distances, y)
 
         x_min, x_max = x.min(), x.max()
@@ -58,31 +62,43 @@ class GestureModel:
 
         return np.concatenate([x, y])
 
-    def append_training_data(self, input_gesture, label):
-        input_vector = self._preprocess(input_gesture)
+    def append_training_data(self, tup):
+        input_vector, label = tup
+        input_vector = self._preprocess(input_vector)
         self.training_data.append((input_vector, label))
 
     def train(self):
-        len_training_data = len(self.training_data)
+        self.losses = []
         for i, (input_vector, y) in enumerate(self.training_data):
             z1, a1, z2, a2 = self.calculate_layers(input_vector)
 
             a2_clipped = np.clip(a2, 1e-7, 1 - 1e-7)
             loss = -(y * np.log(a2_clipped) + (1 - y) * np.log(1 - a2_clipped))
-            print(f'Loss at {i + 1} / {len_training_data}: {loss}')
+            self.losses.append(float(loss.item()))
 
             dz2 = a2 - y                                    # shape (1,)
             dW2 = a1.reshape(-1, 1) @ dz2.reshape(1, -1)    # shape (32, 1)
             db2 = dz2                                       # shape (1,)
             da1 = dz2 @ self.W2.T               # shape (32,)  — note: W2.T not W1.T
             dz1 = da1 * a1 * (1 - a1)      # element-wise, sigmoid derivative
-            dW1 = input.reshape(-1, 1) @ dz1.reshape(1, -1)  # shape (64, 32)
+            dW1 = input_vector.reshape(-1, 1) @ dz1.reshape(1, -1)  # shape (64, 32)
             db1 = dz1                                       # shape (32,)
 
             self.W1 -= self.learning_rate * dW1
             self.b1 -= self.learning_rate * db1
             self.W2 -= self.learning_rate * dW2
             self.b2 -= self.learning_rate * db2
+        self.plot_loss()
+
+    def plot_loss(self, filepath=None):
+        filepath = f'loss_{self.name}.svg' if filepath is None else filepath
+        plt.figure()
+        plt.plot(self.losses)
+        plt.xlabel('Step')
+        plt.ylabel('Loss')
+        plt.title(f'Training loss — {self.name}')
+        plt.savefig(filepath)
+        plt.close()
 
     def get_name(self):
         return self.name
@@ -124,8 +140,12 @@ class GestureModelList:
                 return m
         return None
 
-    def predict(self, input_gesture):
-        return [(m.get_name(), m.predict(input_gesture)) for m in self._list]
+    def predict(self, input_vector):
+        return [(m.get_name(), m.predict(input_vector)) for m in self._list]
+
+    def train(self):
+        for m in self._list:
+            m.train()
 
     def as_list(self):
         return self._list

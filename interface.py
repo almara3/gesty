@@ -72,7 +72,10 @@ class GestureCanvas:
     def _end_gesture(self, e):
         self.gesture.end()
 
-        self.prediction = self.gesturemodellist.predict(self.gesture.to_numpy())
+        input_vector = self.gesture.to_numpy()
+        if input_vector.ndim < 2 or len(input_vector) < 2:
+            return
+        self.prediction = self.gesturemodellist.predict()
 
         self.predicted = max(
             self.prediction,
@@ -91,6 +94,7 @@ class GestureCanvas:
                 else:
                     label = 0
                 m.append_training_data((self.gesture.to_numpy(), label))
+        self.gesturemodellist.train()
         self.gesture = None
 
     def on_wrong(self):
@@ -105,6 +109,7 @@ class GestureCanvas:
                 else:
                     label = 0
                 m.append_training_data((self.gesture.to_numpy(), label))
+        self.gesturemodellist.train()
         self.gesture = None
 
     def get_gestures(self):
@@ -113,6 +118,5 @@ class GestureCanvas:
 
 if __name__ == "__main__":
     c = GestureCanvas()
-    print([g.to_numpy() for g in c.get_gestures()])
 
     pass
