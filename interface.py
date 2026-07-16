@@ -58,6 +58,12 @@ class GestureCanvas:
         btn_wrong = tk.Button(self.root, text="Wrong", command=self.on_wrong)
         btn_wrong.pack(side=tk.LEFT)
 
+        btn_save = tk.Button(self.root, text="Save", command=self.on_save)
+        btn_save.pack(side=tk.LEFT)
+
+        btn_load = tk.Button(self.root, text="Load", command=self.on_load)
+        btn_load.pack(side=tk.LEFT)
+
         self.root.mainloop()
 
     def _start_gesture(self, e):
@@ -75,7 +81,7 @@ class GestureCanvas:
         input_vector = self.gesture.to_numpy()
         if input_vector.ndim < 2 or len(input_vector) < 2:
             return
-        self.prediction = self.gesturemodellist.predict()
+        self.prediction = self.gesturemodellist.predict(input_vector)
 
         self.predicted = max(
             self.prediction,
@@ -94,7 +100,7 @@ class GestureCanvas:
                 else:
                     label = 0
                 m.append_training_data((self.gesture.to_numpy(), label))
-        self.gesturemodellist.train()
+            self.gesturemodellist.train()
         self.gesture = None
 
     def on_wrong(self):
@@ -109,8 +115,16 @@ class GestureCanvas:
                 else:
                     label = 0
                 m.append_training_data((self.gesture.to_numpy(), label))
-        self.gesturemodellist.train()
+            self.gesturemodellist.train()
         self.gesture = None
+
+    def on_save(self):
+        self.gesturemodellist.save()
+        self.label_pred.config(text="Models saved.")
+
+    def on_load(self):
+        self.gesturemodellist.load()
+        self.label_pred.config(text="Models loaded.")
 
     def get_gestures(self):
         return self.gesturelist

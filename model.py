@@ -1,3 +1,4 @@
+import glob
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -91,7 +92,7 @@ class GestureModel:
         self.plot_loss()
 
     def plot_loss(self, filepath=None):
-        filepath = f'loss_{self.name}.svg' if filepath is None else filepath
+        filepath = filepath or f'loss_{self.name}.svg'
         plt.figure()
         plt.plot(self.losses)
         plt.xlabel('Step')
@@ -105,6 +106,26 @@ class GestureModel:
 
     def get_size(self):
         return self.size
+
+    def save(self, filepath=None):
+        filepath = filepath or f'model_{self.name}.npz'
+        np.savez(
+            filepath,
+            name=self.name,
+            size=self.size,
+            W1=self.W1, b1=self.b1,
+            W2=self.W2, b2=self.b2
+        )
+
+    @classmethod
+    def load(cls, filepath):
+        data = np.load(filepath, allow_pickle=True)
+        model = cls(str(data['name']), size=int(data['size']))
+        model.W1 = data['W1']
+        model.b1 = data['b1']
+        model.W2 = data['W2']
+        model.b2 = data['b2']
+        return model
 
 
 class GestureModelList:
@@ -149,6 +170,15 @@ class GestureModelList:
 
     def as_list(self):
         return self._list
+
+    def save(self):
+        for m in self._list:
+            m.save()
+
+    def load(self):
+        for f in glob.glob('*npz'):
+            m = GestureModel.load(f)
+            self.append_model(m)
 
 
 if __name__ == "__main__":
