@@ -6,9 +6,10 @@ def sigmoid(x):
 
 
 class GestureModel:
-    def __init__(self, name, size=64):
+    def __init__(self, name, size=64, learning_rate=0.1):
         self.name = name
         self.training_data = []
+        self.learning_rate = learning_rate
         self.size = int(size / 2) * 2
         self.layer1 = size
         self.layer2 = int(size / 2)
@@ -17,13 +18,17 @@ class GestureModel:
         self.W2 = np.random.randn(self.layer2, 1) * 0.1
         self.b2 = np.zeros(1)
 
-    def predict(self, input_gesture):
-        input_vector = self._preprocess(input_gesture)
+    def calculate_layers(self, input_vector):
         z1 = input_vector @ self.W1 + self.b1
         a1 = sigmoid(z1)
         z2 = a1 @ self.W2 + self.b2
         a2 = sigmoid(z2)
 
+        return z1, a1, z2, a2
+
+    def predict(self, input_gesture):
+        input_vector = self._preprocess(input_gesture)
+        _, _, _, a2 = self.calculate_layers(input_vector)
         return a2
 
     def _preprocess(self, input_gesture):
@@ -56,6 +61,28 @@ class GestureModel:
     def append_training_data(self, input_gesture, label):
         input_vector = self._preprocess(input_gesture)
         self.training_data.append((input_vector, label))
+
+    def train(self):
+        len_training_data = len(self.training_data)
+        for i, (input_vector, y) in enumerate(self.training_data):
+            z1, a1, z2, a2 = self.calculate_layers(input_vector)
+
+            a2_clipped = np.clip(a2, 1e-7, 1 - 1e-7)
+            loss = -(y * np.log(a2_clipped) + (1 - y) * np.log(1 - a2_clipped))
+            print(f'Loss at {i + 1} / {len_training_data}: {loss}')
+
+            dz2 = a2 - y                                    # shape (1,)
+            dW2 = a1.reshape(-1, 1) @ dz2.reshape(1, -1)    # shape (32, 1)
+            db2 = dz2                                       # shape (1,)
+            da1 = dz2 @ self.W2.T               # shape (32,)  — note: W2.T not W1.T
+            dz1 = da1 * a1 * (1 - a1)      # element-wise, sigmoid derivative
+            dW1 = input.reshape(-1, 1) @ dz1.reshape(1, -1)  # shape (64, 32)
+            db1 = dz1                                       # shape (32,)
+
+            self.W1 -= self.learning_rate * dW1
+            self.b1 -= self.learning_rate * db1
+            self.W2 -= self.learning_rate * dW2
+            self.b2 -= self.learning_rate * db2
 
     def get_name(self):
         return self.name
