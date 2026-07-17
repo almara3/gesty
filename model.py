@@ -109,12 +109,16 @@ class GestureModel:
 
     def save(self, filepath=None):
         filepath = filepath or f'model_{self.name}.npz'
+        inputs = np.array([t[0] for t in self.training_data]) if self.training_data else np.array([])
+        labels = np.array([t[1] for t in self.training_data]) if self.training_data else np.array([])
         np.savez(
             filepath,
             name=self.name,
             size=self.size,
             W1=self.W1, b1=self.b1,
-            W2=self.W2, b2=self.b2
+            W2=self.W2, b2=self.b2,
+            training_inputs=inputs,
+            training_labels=labels
         )
 
     @classmethod
@@ -125,6 +129,10 @@ class GestureModel:
         model.b1 = data['b1']
         model.W2 = data['W2']
         model.b2 = data['b2']
+        if data['training_inputs'].size > 0:
+            inputs = data['training_inputs']
+            labels = data['training_labels']
+            model.training_data = [(inputs[i], labels[i]) for i in range(len(inputs))]
         return model
 
 
