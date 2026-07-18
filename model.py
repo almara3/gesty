@@ -68,22 +68,32 @@ class GestureModel:
         input_vector = self._preprocess(input_vector)
         self.training_data.append((input_vector, label))
 
-    def train(self):
+    def train(self, batch_size=None):
         self.losses = []
-        for i, (input_vector, y) in enumerate(self.training_data):
-            z1, a1, z2, a2 = self.calculate_layers(input_vector)
+        inputs = np.array([x[0] for x in self.training_data])   # shape (N, 64)
+        labels = np.array([x[1] for x in self.training_data]).reshape(-1, 1)   # shape (N, 1)
+
+        if batch_size is None:
+            batch_size = inputs.shape[0]
+
+        for i in range(0, inputs.shape[0], batch_size):
+            inputs_batch = inputs[i:i + batch_size]
+            labels_batch = labels[i:i + batch_size]
+            z1, a1, z2, a2 = self.calculate_layers(inputs_batch)
 
             a2_clipped = np.clip(a2, 1e-7, 1 - 1e-7)
-            loss = -(y * np.log(a2_clipped) + (1 - y) * np.log(1 - a2_clipped))
-            self.losses.append(float(loss.item()))
+            loss = (
+                -(labels_batch * np.log(a2_clipped) + (1 - labels_batch) * np.log(1 - a2_clipped)))
+            self.losses.append(np.mean(loss))
 
-            dz2 = a2 - y                                    # shape (1,)
-            dW2 = a1.reshape(-1, 1) @ dz2.reshape(1, -1)    # shape (32, 1)
-            db2 = dz2                                       # shape (1,)
-            da1 = dz2 @ self.W2.T               # shape (32,)  — note: W2.T not W1.T
-            dz1 = da1 * a1 * (1 - a1)      # element-wise, sigmoid derivative
-            dW1 = input_vector.reshape(-1, 1) @ dz1.reshape(1, -1)  # shape (64, 32)
-            db1 = dz1                                       # shape (32,)
+            dz2 = a2 - labels_batch                 # (N, 1)
+            dW2 = a1.T @ dz2 / batch_size           # (32, N) @ (N, 1) = (32, 1)
+            db2 = np.mean(dz2, axis=0)              # (1,)
+
+            da1 = dz2 @ self.W2.T                   # (N, 1) @ (1, 32) = (N, 32)
+            dz1 = da1 * a1 * (1 - a1)               # (N, 32)
+            dW1 = inputs_batch.T @ dz1 / batch_size  # (64, N) @ (N, 32) = (64, 32)
+            db1 = np.mean(dz1, axis=0)              # (32,)
 
             self.W1 -= self.learning_rate * dW1
             self.b1 -= self.learning_rate * db1
@@ -100,6 +110,11 @@ class GestureModel:
         plt.title(f'Training loss — {self.name}')
         plt.savefig(filepath)
         plt.close()
+    
+    def batch_train(self, batch_size=None):
+        len_tdata = len(self.training_data)
+        if len_tdata < 30 or len_tdata % 10 == 0:
+            self.train(batch_size)
 
     def get_name(self):
         return self.name
@@ -109,8 +124,10 @@ class GestureModel:
 
     def save(self, filepath=None):
         filepath = filepath or f'model_{self.name}.npz'
-        inputs = np.array([t[0] for t in self.training_data]) if self.training_data else np.array([])
-        labels = np.array([t[1] for t in self.training_data]) if self.training_data else np.array([])
+        inputs = np.array(
+            [t[0] for t in self.training_data]) if self.training_data else np.array([])
+        labels = np.array(
+            [t[1] for t in self.training_data]) if self.training_data else np.array([])
         np.savez(
             filepath,
             name=self.name,
@@ -172,9 +189,13 @@ class GestureModelList:
     def predict(self, input_vector):
         return [(m.get_name(), m.predict(input_vector)) for m in self._list]
 
-    def train(self):
+    def train(self, batch_size=None):
         for m in self._list:
-            m.train()
+            m.train(batch_size)
+
+    def batch_train(self, batch_size=None):
+        for m in self._list:
+            m.batch_train(batch_size)
 
     def as_list(self):
         return self._list

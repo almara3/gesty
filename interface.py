@@ -100,7 +100,7 @@ class GestureCanvas:
                 else:
                     label = 0
                 m.append_training_data((self.gesture.to_numpy(), label))
-            self.gesturemodellist.train()
+            self.gesturemodellist.batch_train()
         self.gesture = None
 
     def on_wrong(self):
@@ -115,7 +115,7 @@ class GestureCanvas:
                 else:
                     label = 0
                 m.append_training_data((self.gesture.to_numpy(), label))
-            self.gesturemodellist.train()
+            self.gesturemodellist.batch_train()
         self.gesture = None
 
     def on_save(self):
