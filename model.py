@@ -14,6 +14,7 @@ class GestureModel:
         self.name = name
         self.training_inputs = []
         self.training_labels = []
+        self.last_removed = False
         self.learning_rate = learning_rate
         self.size = int(size / 2) * 2
         self.layer1 = size
@@ -71,6 +72,13 @@ class GestureModel:
         input_vector = self._preprocess(input_vector)
         self.training_inputs.append(input_vector)
         self.training_labels.append(label)
+        self.last_removed = False
+
+    def remove_last_sample(self):
+        if not self.last_removed and len(self.training_inputs) > 0:
+            del self.training_inputs[-1]
+            del self.training_labels[-1]
+        self.last_removed = True
 
     def train(self, batch_size=None, num_epochs=None):
         num_epochs = num_epochs or self.DEFAULT_EPOCHS
@@ -199,6 +207,10 @@ class GestureModelList:
     def batch_train(self, batch_size=None, num_epochs=None):
         for m in self._list:
             m.batch_train(batch_size, num_epochs)
+
+    def remove_last_sample(self):
+        for m in self._list:
+            m.remove_last_sample()
 
     def as_list(self):
         return self._list

@@ -59,6 +59,9 @@ class GestureCanvas:
         btn_wrong = tk.Button(self.root, text="Wrong", command=self.on_wrong)
         btn_wrong.pack(side=tk.LEFT)
 
+        btn_undo = tk.Button(self.root, text="Undo", command=self.on_undo)
+        btn_undo.pack(side=tk.LEFT)
+
         btn_save = tk.Button(self.root, text="Save", command=self.on_save)
         btn_save.pack(side=tk.LEFT)
 
@@ -118,6 +121,11 @@ class GestureCanvas:
                 m.append_training_data((self.gesture.to_numpy(), label))
             self.gesturemodellist.batch_train()
         self.gesture = None
+
+    def on_undo(self):
+        self.gesturemodellist.remove_last_sample()
+        self.gesturemodellist.batch_train()
+        self.label_pred.config(text="Sample removed.")
 
     def on_save(self):
         self.gesturemodellist.save()
