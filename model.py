@@ -8,9 +8,12 @@ def sigmoid(x):
 
 
 class GestureModel:
+    DEFAULT_EPOCHS = 10
+
     def __init__(self, name, size=64, learning_rate=0.1):
         self.name = name
-        self.training_data = []
+        self.training_inputs = []
+        self.training_labels = []
         self.learning_rate = learning_rate
         self.size = int(size / 2) * 2
         self.layer1 = size
@@ -66,39 +69,46 @@ class GestureModel:
     def append_training_data(self, tup):
         input_vector, label = tup
         input_vector = self._preprocess(input_vector)
-        self.training_data.append((input_vector, label))
+        self.training_inputs.append(input_vector)
+        self.training_labels.append(label)
 
-    def train(self, batch_size=None):
+    def train(self, batch_size=None, num_epochs=None):
+        num_epochs = num_epochs or self.DEFAULT_EPOCHS
         self.losses = []
-        inputs = np.array([x[0] for x in self.training_data])   # shape (N, 64)
-        labels = np.array([x[1] for x in self.training_data]).reshape(-1, 1)   # shape (N, 1)
+        inputs = np.array(self.training_inputs)   # shape (N, 64)
+        labels = np.array(self.training_labels).reshape(-1, 1)   # shape (N, 1)
 
         if batch_size is None:
             batch_size = inputs.shape[0]
 
-        for i in range(0, inputs.shape[0], batch_size):
-            inputs_batch = inputs[i:i + batch_size]
-            labels_batch = labels[i:i + batch_size]
-            z1, a1, z2, a2 = self.calculate_layers(inputs_batch)
+        for epoch in range(num_epochs):
+            indices = np.random.permutation(inputs.shape[0])
+            inputs = inputs[indices]
+            labels = labels[indices]
+            for i in range(0, inputs.shape[0], batch_size):
+                inputs_batch = inputs[i:i + batch_size]
+                labels_batch = labels[i:i + batch_size]
+                z1, a1, z2, a2 = self.calculate_layers(inputs_batch)
 
-            a2_clipped = np.clip(a2, 1e-7, 1 - 1e-7)
-            loss = (
-                -(labels_batch * np.log(a2_clipped) + (1 - labels_batch) * np.log(1 - a2_clipped)))
-            self.losses.append(np.mean(loss))
+                a2_clipped = np.clip(a2, 1e-7, 1 - 1e-7)
+                loss = (
+                    -(labels_batch * np.log(a2_clipped)
+                      + (1 - labels_batch) * np.log(1 - a2_clipped)))
+                self.losses.append(np.mean(loss))
 
-            dz2 = a2 - labels_batch                 # (N, 1)
-            dW2 = a1.T @ dz2 / batch_size           # (32, N) @ (N, 1) = (32, 1)
-            db2 = np.mean(dz2, axis=0)              # (1,)
+                dz2 = a2 - labels_batch                 # (N, 1)
+                dW2 = a1.T @ dz2 / batch_size           # (32, N) @ (N, 1) = (32, 1)
+                db2 = np.mean(dz2, axis=0)              # (1,)
 
-            da1 = dz2 @ self.W2.T                   # (N, 1) @ (1, 32) = (N, 32)
-            dz1 = da1 * a1 * (1 - a1)               # (N, 32)
-            dW1 = inputs_batch.T @ dz1 / batch_size  # (64, N) @ (N, 32) = (64, 32)
-            db1 = np.mean(dz1, axis=0)              # (32,)
+                da1 = dz2 @ self.W2.T                   # (N, 1) @ (1, 32) = (N, 32)
+                dz1 = da1 * a1 * (1 - a1)               # (N, 32)
+                dW1 = inputs_batch.T @ dz1 / batch_size  # (64, N) @ (N, 32) = (64, 32)
+                db1 = np.mean(dz1, axis=0)              # (32,)
 
-            self.W1 -= self.learning_rate * dW1
-            self.b1 -= self.learning_rate * db1
-            self.W2 -= self.learning_rate * dW2
-            self.b2 -= self.learning_rate * db2
+                self.W1 -= self.learning_rate * dW1
+                self.b1 -= self.learning_rate * db1
+                self.W2 -= self.learning_rate * dW2
+                self.b2 -= self.learning_rate * db2
         self.plot_loss()
 
     def plot_loss(self, filepath=None):
@@ -110,11 +120,11 @@ class GestureModel:
         plt.title(f'Training loss — {self.name}')
         plt.savefig(filepath)
         plt.close()
-    
-    def batch_train(self, batch_size=None):
-        len_tdata = len(self.training_data)
+
+    def batch_train(self, batch_size=None, num_epochs=None):
+        len_tdata = len(self.training_inputs)
         if len_tdata < 30 or len_tdata % 10 == 0:
-            self.train(batch_size)
+            self.train(batch_size, num_epochs)
 
     def get_name(self):
         return self.name
@@ -124,18 +134,14 @@ class GestureModel:
 
     def save(self, filepath=None):
         filepath = filepath or f'model_{self.name}.npz'
-        inputs = np.array(
-            [t[0] for t in self.training_data]) if self.training_data else np.array([])
-        labels = np.array(
-            [t[1] for t in self.training_data]) if self.training_data else np.array([])
         np.savez(
             filepath,
             name=self.name,
             size=self.size,
             W1=self.W1, b1=self.b1,
             W2=self.W2, b2=self.b2,
-            training_inputs=inputs,
-            training_labels=labels
+            training_inputs=self.training_inputs,
+            training_labels=self.training_labels
         )
 
     @classmethod
@@ -147,9 +153,8 @@ class GestureModel:
         model.W2 = data['W2']
         model.b2 = data['b2']
         if data['training_inputs'].size > 0:
-            inputs = data['training_inputs']
-            labels = data['training_labels']
-            model.training_data = [(inputs[i], labels[i]) for i in range(len(inputs))]
+            model.training_inputs = data['training_inputs'].tolist()
+            model.training_labels = data['training_labels'].tolist()
         return model
 
 
@@ -164,11 +169,6 @@ class GestureModelList:
                     self.append_model(m)
             else:
                 self.append_model(a)
-
-        if len(self._list) == 0:
-            self.append_model(
-                GestureModel('default')
-            )
 
     def append_model(self, m):
         if isinstance(m, GestureModel):
@@ -189,13 +189,13 @@ class GestureModelList:
     def predict(self, input_vector):
         return [(m.get_name(), m.predict(input_vector)) for m in self._list]
 
-    def train(self, batch_size=None):
+    def train(self, batch_size=None, num_epochs=None):
         for m in self._list:
-            m.train(batch_size)
+            m.train(batch_size, num_epochs)
 
-    def batch_train(self, batch_size=None):
+    def batch_train(self, batch_size=None, num_epochs=None):
         for m in self._list:
-            m.batch_train(batch_size)
+            m.batch_train(batch_size, num_epochs)
 
     def as_list(self):
         return self._list
