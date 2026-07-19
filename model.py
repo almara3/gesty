@@ -123,7 +123,10 @@ class GestureModel:
 
     def batch_train(self, batch_size=None, num_epochs=None):
         len_tdata = len(self.training_inputs)
-        if len_tdata < 30 or len_tdata % 10 == 0:
+        if len_tdata < 30:
+            num_epochs = num_epochs or 30
+            self.train(batch_size, num_epochs)
+        elif len_tdata % 10 == 0:
             self.train(batch_size, num_epochs)
 
     def get_name(self):

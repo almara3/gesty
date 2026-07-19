@@ -47,8 +47,9 @@ class GestureCanvas:
         self.canvas.bind('<B1-Motion>', self._read_gesture)
         self.canvas.bind('<ButtonRelease-1>', self._end_gesture)
 
-        self.label_pred = tk.Label(self.root, text="Prediction: —")
+        self.label_pred = tk.Label(self.root, text="Prediction: —", cursor="hand2")
         self.label_pred.pack()
+        self.label_pred.bind('<Button-1>', self._show_predictions)
 
         self.entry = tk.Entry(self.root, width=5)
         self.entry.pack(side=tk.LEFT)
@@ -125,6 +126,35 @@ class GestureCanvas:
     def on_load(self):
         self.gesturemodellist.load()
         self.label_pred.config(text="Models loaded.")
+
+    def _show_predictions(self, e=None):
+        if not hasattr(self, 'prediction') or not self.prediction:
+            return
+
+        win = tk.Toplevel(self.root)
+        win.title("Predictions")
+
+        bar_width = 40
+        spacing = 20
+        chart_height = 200
+        n = len(self.prediction)
+        canvas_width = n * (bar_width + spacing) + spacing
+        chart = tk.Canvas(win, width=canvas_width, height=chart_height + 2 * spacing, bg='white')
+        chart.pack()
+
+        for idx, (name, confidence) in enumerate(self.prediction):
+            confidence = float(confidence.item())
+            x1 = spacing + idx * (bar_width + spacing)
+            x2 = x1 + bar_width
+            bar_height = confidence * chart_height
+            y1 = spacing + (chart_height - bar_height)
+            y2 = spacing + chart_height
+
+            chart.create_rectangle(x1, y1, x2, y2, fill="#4a90d9")
+            chart.create_text(
+                (x1 + x2) / 2, y2 + spacing / 2, text=name)
+            chart.create_text(
+                (x1 + x2) / 2, y1 - spacing / 2, text=f'{confidence:.2f}')
 
     def get_gestures(self):
         return self.gesturelist
