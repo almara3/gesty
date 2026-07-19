@@ -68,6 +68,11 @@ class GestureCanvas:
         btn_load = tk.Button(self.root, text="Load", command=self.on_load)
         btn_load.pack(side=tk.LEFT)
 
+        self.live_win = tk.Toplevel(self.root)
+        self.live_win.title("Live")
+        self.live_canvas = tk.Canvas(self.live_win)
+        self.live_canvas.pack()
+
         self.root.mainloop()
 
     def _start_gesture(self, e):
@@ -78,6 +83,22 @@ class GestureCanvas:
     def _read_gesture(self, e):
         self.canvas.create_line(*self.gesture.get_previous(), e.x, e.y)
         self.gesture.append_coordinate((e.x, e.y))
+
+        input_vector = self.gesture.to_numpy()
+        if input_vector.ndim < 2 or len(input_vector) < 2:
+            return
+
+        self.prediction = self.gesturemodellist.predict(input_vector)
+
+        self.predicted = max(
+            self.prediction,
+            key=lambda x: x[1]
+        )
+
+        self.label_pred.config(
+            text=f'Prediction: {self.predicted[0]} ({float(self.predicted[1].item())})')
+        self.live_canvas.delete('all')
+        self._show_predictions(self.live_canvas)
 
     def _end_gesture(self, e):
         self.gesture.end()
@@ -92,7 +113,8 @@ class GestureCanvas:
             key=lambda x: x[1]
         )
 
-        self.label_pred.config(text=f'Prediction: {self.predicted[0]} ({self.predicted[1]})')
+        self.label_pred.config(
+            text=f'Prediction: {self.predicted[0]} ({float(self.predicted[1].item())})')
 
         self.gesturelist.append(self.gesture)
 
@@ -135,20 +157,24 @@ class GestureCanvas:
         self.gesturemodellist.load()
         self.label_pred.config(text="Models loaded.")
 
-    def _show_predictions(self, e=None):
+    def _show_predictions(self, chart=None, e=None):
         if not hasattr(self, 'prediction') or not self.prediction:
             return
-
-        win = tk.Toplevel(self.root)
-        win.title("Predictions")
 
         bar_width = 40
         spacing = 20
         chart_height = 200
         n = len(self.prediction)
         canvas_width = n * (bar_width + spacing) + spacing
-        chart = tk.Canvas(win, width=canvas_width, height=chart_height + 2 * spacing, bg='white')
-        chart.pack()
+
+        if chart is None:
+            win = tk.Toplevel(self.root)
+            win.title("Predictions")
+            chart = tk.Canvas(
+                win, width=canvas_width, height=chart_height + 2 * spacing, bg='white')
+            chart.pack()
+        else:
+            chart.config(width=canvas_width, height=chart_height + 2 * spacing, bg='white')
 
         for idx, (name, confidence) in enumerate(self.prediction):
             confidence = float(confidence.item())
