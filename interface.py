@@ -73,6 +73,11 @@ class GestureCanvas:
         self.live_canvas = tk.Canvas(self.live_win)
         self.live_canvas.pack()
 
+        self.live_win_act = tk.Toplevel(self.root)
+        self.live_win_act.title("Live activation")
+        self.live_canvas_act = tk.Canvas(self.live_win_act)
+        self.live_canvas_act.pack()
+
         self.root.mainloop()
 
     def _start_gesture(self, e):
@@ -92,13 +97,15 @@ class GestureCanvas:
 
         self.predicted = max(
             self.prediction,
-            key=lambda x: x[1]
+            key=lambda x: x[1][1]
         )
 
         self.label_pred.config(
-            text=f'Prediction: {self.predicted[0]} ({float(self.predicted[1].item())})')
+            text=f'Prediction: {self.predicted[0]} ({float(self.predicted[1][1].item())})')
         self.live_canvas.delete('all')
         self._show_predictions(self.live_canvas)
+        self.live_canvas_act.delete('all')
+        self._show_activations(self.live_canvas_act)
 
     def _end_gesture(self, e):
         self.gesture.end()
@@ -108,13 +115,14 @@ class GestureCanvas:
             return
         self.prediction = self.gesturemodellist.predict(input_vector)
 
-        self.predicted = max(
-            self.prediction,
-            key=lambda x: x[1]
-        )
+        if len(self.gesturemodellist) > 0:
+            self.predicted = max(
+                self.prediction,
+                key=lambda x: x[1][1]
+            )
 
-        self.label_pred.config(
-            text=f'Prediction: {self.predicted[0]} ({float(self.predicted[1].item())})')
+            self.label_pred.config(
+                text=f'Prediction: {self.predicted[0]} ({float(self.predicted[1][1].item())})')
 
         self.gesturelist.append(self.gesture)
 
@@ -176,7 +184,7 @@ class GestureCanvas:
         else:
             chart.config(width=canvas_width, height=chart_height + 2 * spacing, bg='white')
 
-        for idx, (name, confidence) in enumerate(self.prediction):
+        for idx, (name, (_, confidence)) in enumerate(self.prediction):
             confidence = float(confidence.item())
             x1 = spacing + idx * (bar_width + spacing)
             x2 = x1 + bar_width
@@ -190,8 +198,45 @@ class GestureCanvas:
             chart.create_text(
                 (x1 + x2) / 2, y1 - spacing / 2, text=f'{confidence:.2f}')
 
+    def _show_activations(self, chart=None, e=None):
+        if not hasattr(self, 'prediction') or not self.prediction:
+            return
+
+        oval_size = 16
+        gap = 4
+        spacing = 20
+        step = oval_size + gap
+        n_neurons = len(self.prediction[0][1][0])
+        n = len(self.prediction)
+        canvas_width = n * (oval_size + spacing) + spacing
+        canvas_height = spacing + n_neurons * step + spacing
+
+        if chart is None:
+            win = tk.Toplevel(self.root)
+            win.title("Activations")
+            chart = tk.Canvas(
+                win, width=canvas_width, height=canvas_height, bg='white')
+            chart.pack()
+        else:
+            chart.config(width=canvas_width, height=canvas_height, bg='white')
+
+        for idx, (name, (a1, confidence)) in enumerate(self.prediction):
+            x1 = spacing + idx * (oval_size + spacing)
+            for i, activation in enumerate(a1):
+                y1 = spacing + i * step
+                chart.create_oval(
+                    x1, y1, x1 + oval_size, y1 + oval_size,
+                    fill=activation_color(float(activation)))
+            chart.create_text(
+                x1 + oval_size / 2, spacing + n_neurons * step + spacing / 2, text=name)
+
     def get_gestures(self):
         return self.gesturelist
+
+
+def activation_color(value):
+    intensity = int((1 - value) * 255)
+    return f'#{intensity:02x}{intensity:02x}ff'
 
 
 if __name__ == "__main__":

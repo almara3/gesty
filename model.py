@@ -34,8 +34,8 @@ class GestureModel:
 
     def predict(self, input_vector):
         input_vector = self._preprocess(input_vector)
-        _, _, _, a2 = self.calculate_layers(input_vector)
-        return a2
+        _, a1, _, a2 = self.calculate_layers(input_vector)
+        return a1, a2
 
     def _preprocess(self, input_vector):
         if input_vector.ndim < 2 or len(input_vector) < 2:
@@ -180,6 +180,9 @@ class GestureModelList:
                     self.append_model(m)
             else:
                 self.append_model(a)
+
+    def __len__(self):
+        return len(self._list)
 
     def append_model(self, m):
         if isinstance(m, GestureModel):
