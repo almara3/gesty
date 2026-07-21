@@ -235,8 +235,17 @@ class GestureCanvas:
 
 
 def activation_color(value):
-    intensity = int((1 - value) * 255)
-    return f'#{intensity:02x}{intensity:02x}ff'
+    if value < 0.5:
+        t = value / 0.5
+        r = int(t * 255)
+        g = int(t * 255)
+        b = 255
+    else:
+        t = (value - 0.5) / 0.5
+        r = int((1 - t) * 255)
+        g = 255
+        b = int((1 - t) * 255)
+    return f'#{r:02x}{g:02x}{b:02x}'
 
 
 if __name__ == "__main__":
