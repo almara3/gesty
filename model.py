@@ -184,6 +184,9 @@ class GestureModelList:
     def __len__(self):
         return len(self._list)
 
+    def __iter__(self):
+        return iter(self._list)
+
     def append_model(self, m):
         if isinstance(m, GestureModel):
             if self.size is None:

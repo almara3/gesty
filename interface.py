@@ -103,7 +103,7 @@ class GestureCanvas:
         self.label_pred.config(
             text=f'Prediction: {self.predicted[0]} ({float(self.predicted[1][1].item())})')
         self.live_canvas.delete('all')
-        self._show_predictions(self.live_canvas)
+        self._show_predictions(chart=self.live_canvas)
         self.live_canvas_act.delete('all')
         self._show_activations(self.live_canvas_act)
 
@@ -165,7 +165,7 @@ class GestureCanvas:
         self.gesturemodellist.load()
         self.label_pred.config(text="Models loaded.")
 
-    def _show_predictions(self, chart=None, e=None):
+    def _show_predictions(self, e=None, chart=None):
         if not hasattr(self, 'prediction') or not self.prediction:
             return
 
@@ -220,10 +220,22 @@ class GestureCanvas:
         else:
             chart.config(width=canvas_width, height=canvas_height, bg='white')
 
+        max_abs = 0
+        for m in self.gesturemodellist:
+            max_abs = max(max_abs, np.abs(m.W2).max())
+
         for idx, (name, (a1, confidence)) in enumerate(self.prediction):
+            m = self.gesturemodellist.get_model(name)
+            W2 = m.W2
+            W2 = (m.W2 / max_abs + 1) / 2
             x1 = spacing + idx * (oval_size + spacing)
             for i, activation in enumerate(a1):
                 y1 = spacing + i * step
+                chart.create_rectangle(
+                    x1 - gap/2, y1 - gap/2,
+                    x1 + oval_size + gap/2, y1 + oval_size + gap/2,
+                    fill=weight_color(float(W2[i].item())),
+                    outline=weight_color(float(W2[i].item())))
                 chart.create_oval(
                     x1, y1, x1 + oval_size, y1 + oval_size,
                     fill=activation_color(float(activation)))
@@ -243,6 +255,20 @@ def activation_color(value):
     else:
         t = (value - 0.5) / 0.5
         r = int((1 - t) * 255)
+        g = 255
+        b = int((1 - t) * 255)
+    return f'#{r:02x}{g:02x}{b:02x}'
+
+
+def weight_color(value):
+    if value < 0.5:
+        t = value / 0.5
+        r = int(t * 255)
+        g = 255
+        b = 255
+    else:
+        t = (value - 0.5) / 0.5
+        r = 255
         g = 255
         b = int((1 - t) * 255)
     return f'#{r:02x}{g:02x}{b:02x}'
