@@ -43,6 +43,9 @@ class GestureCanvas:
         self.canvas = tk.Canvas(self.root, width=400, height=400, bg='white')
         self.canvas.pack()
 
+        self.text_output = tk.Text(self.root, height=3, width=50)
+        self.text_output.pack()
+
         self.canvas.bind('<ButtonPress-1>', self._start_gesture)
         self.canvas.bind('<B1-Motion>', self._read_gesture)
         self.canvas.bind('<ButtonRelease-1>', self._end_gesture)
@@ -123,6 +126,7 @@ class GestureCanvas:
 
             self.label_pred.config(
                 text=f'Prediction: {self.predicted[0]} ({float(self.predicted[1][1].item())})')
+            self.text_output.insert(tk.END, self.predicted[0])
 
         self.gesturelist.append(self.gesture)
 
